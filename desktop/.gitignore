@@ -1,0 +1,9 @@
+# Build outputs (make build / fosmctl / fosmnotify)
+bin/
+tmp/
+
+# Go test and profiling output
+*.test
+*.out
+*.prof
+cpu.pprof

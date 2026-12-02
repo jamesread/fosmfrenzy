@@ -1,0 +1,21 @@
+# Optional: run fosmnotify as a systemd user service, so it keeps running
+# if its terminal is closed and restarts itself if it ever exits.
+#
+#   cp deploy/fosmnotify.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now fosmnotify
+#   journalctl --user -u fosmnotify -f
+#
+# (loginctl enable-linger $USER keeps it running while logged out.)
+[Unit]
+Description=FOSM Festive Frenzy Telegram notifier
+After=network-online.target
+
+[Service]
+ExecStart=%h/Arduino/fosmfrenzy/desktop/bin/fosmnotify
+Restart=always
+RestartSec=5
+Nice=10
+
+[Install]
+WantedBy=default.target

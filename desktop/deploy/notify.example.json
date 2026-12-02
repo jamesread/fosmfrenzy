@@ -1,0 +1,5 @@
+{
+  "urls": ["tgram://<bot-token>/<chat-id>"],
+  "prefix": "[FF]",
+  "summary_minutes": 15
+}

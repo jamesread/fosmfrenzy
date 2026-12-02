@@ -1,0 +1,17 @@
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+
+# Arduino IDE / arduino-cli build output
+build/
+*.hex
+*.elf
+
+# Local secrets and environment (the notifier's real config lives in
+# ~/.config/fosmfrenzy/notify.json; only notify.example.json belongs here)
+.env
+notify.json
+*.local.json
