@@ -27,7 +27,7 @@ func TestLoadMergesAndClamps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Settings{SerialPort: "/dev/ttyACM1", GameSeconds: 600, MaxLit: 3, Display: "auto", Fullscreen: "auto", SFXVolume: Defaults().SFXVolume, MusicVolume: Defaults().MusicVolume}
+	want := Settings{SerialPort: "/dev/ttyACM1", GameSeconds: 600, MaxLit: 3, Display: "auto", Fullscreen: "auto", SFXVolume: Defaults().SFXVolume, MusicVolume: Defaults().MusicVolume, FootSwitch: "auto"}
 	if s != want {
 		t.Errorf("got %+v, want %+v", s, want)
 	}

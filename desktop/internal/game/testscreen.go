@@ -166,6 +166,20 @@ func (t *testScreen) draw(g *Game, dst *ebiten.Image, now time.Time) {
 		g.drawText(dst, fmt.Sprintf("%s %s ×%d", name, label, t.changes[p]), false, 18, x, y, col, text.AlignStart)
 	}
 
+	// Foot switch: lights up gold while pressed.
+	fs, fcol := "Foot switch: not found (SPACE starts games)", colDim
+	if st := g.pedal.State(); st.Connected {
+		fs, fcol = "Foot switch: connected ("+st.Device+")  ·  press it to test", colText
+		if now.Sub(g.pedalAt) < 400*time.Millisecond {
+			fs, fcol = "Foot switch: PRESSED", colGold
+		}
+	} else if st.Err != nil {
+		fs, fcol = "Foot switch: can't read it: "+shorten(st.Err.Error(), 70), colRed
+	} else if g.settings.FootSwitch == "off" {
+		fs = "Foot switch: off (foot_switch setting)"
+	}
+	g.drawText(dst, fs, false, 18, 120, 482, fcol, text.AlignStart)
+
 	st := t.status
 	g.drawText(dst, fmt.Sprintf("state %s · uptime %.0f s · max loop %d µs · rx errors %d · tx dropped %d",
 		st.State, float64(st.UptimeMs)/1000, st.MaxLoopUs, st.RxErrors, st.TxDropped),

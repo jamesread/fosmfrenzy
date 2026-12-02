@@ -31,6 +31,10 @@ type Settings struct {
 	SFXVolume int `json:"sfx_volume"`
 	// MusicVolume is background music volume, 0 (off) to 100.
 	MusicVolume int `json:"music_volume"`
+	// FootSwitch is the USB foot switch that starts games: "auto" (any
+	// foot switch or pedal under /dev/input/by-id), "off", or a device
+	// path.
+	FootSwitch string `json:"foot_switch"`
 }
 
 // Defaults returns the built-in settings.
@@ -43,6 +47,7 @@ func Defaults() Settings {
 		Fullscreen:  "auto",
 		SFXVolume:   80,
 		MusicVolume: 45,
+		FootSwitch:  "auto",
 	}
 }
 
@@ -50,6 +55,9 @@ func (s *Settings) clamp() {
 	d := Defaults()
 	if s.SerialPort == "" {
 		s.SerialPort = d.SerialPort
+	}
+	if s.FootSwitch == "" {
+		s.FootSwitch = d.FootSwitch
 	}
 	if s.Display == "" {
 		s.Display = d.Display

@@ -23,9 +23,11 @@ import (
 	"golang.org/x/sys/unix"
 
 	"fosmfrenzy/internal/arduino"
+	"fosmfrenzy/internal/cvar"
 	"fosmfrenzy/internal/hostinfo"
 	"fosmfrenzy/internal/journal"
 	"fosmfrenzy/internal/link"
+	"fosmfrenzy/internal/pedal"
 )
 
 // Check thresholds.
@@ -462,6 +464,7 @@ func (c *checker) hostChecks(now time.Time) []checkLine {
 	}
 	out = append(out, mm)
 	out = append(out, screenSleepChecks(hostinfo.ScreenSleepState())...)
+	out = append(out, footSwitchCheck())
 	c.host, c.hostAt = out, now
 	return out
 }
@@ -481,6 +484,30 @@ func screenSleepChecks(s hostinfo.ScreenSleep) []checkLine {
 		out = append(out, checkLine{lvOK, "Screen sleep", "never blanks, locks or sleeps when idle"})
 	}
 	return out
+}
+
+// footSwitchCheck: the USB foot switch staff press to start games. Not
+// having one is only a warning: SPACE on the laptop also starts a game.
+func footSwitchCheck() checkLine {
+	l := checkLine{name: "Foot switch"}
+	cfg := "auto"
+	if s, err := cvar.Load(cvar.Path()); err == nil {
+		cfg = s.FootSwitch
+	}
+	if cfg == "off" {
+		l.lv, l.detail = lvOK, "off (foot_switch setting); games start with SPACE"
+		return l
+	}
+	dev, err := pedal.Probe(cfg)
+	switch {
+	case dev == "":
+		l.lv, l.detail = lvWarn, "not plugged in; games start with SPACE on the laptop"
+	case err != nil:
+		l.lv, l.detail = lvFail, fmt.Sprintf("%s: can't read it (%v); add the user to the input group and log in again", filepath.Base(dev), err)
+	default:
+		l.lv, l.detail = lvOK, filepath.Base(dev)+" (press it on the F1 test screen to try it)"
+	}
+	return l
 }
 
 func autosuspendCheck(devPath string) checkLine {

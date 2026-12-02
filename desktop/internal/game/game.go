@@ -25,6 +25,7 @@ import (
 	"fosmfrenzy/internal/journal"
 	"fosmfrenzy/internal/link"
 	"fosmfrenzy/internal/mock"
+	"fosmfrenzy/internal/pedal"
 	"fosmfrenzy/internal/session"
 	"fosmfrenzy/internal/stats"
 )
@@ -80,6 +81,10 @@ type Game struct {
 	stopRequested bool
 	quitSig       chan os.Signal
 	closeRefused  time.Time // last refused window-close, for log rate limiting
+
+	// The USB foot switch staff press to start a game.
+	pedal   *pedal.Pedal
+	pedalAt time.Time // last press, for the test screen
 
 	// Today's totals for the footer marquee, kept in stats.json across
 	// restarts.
@@ -186,6 +191,10 @@ func New(s cvar.Settings, opt Options, jl *journal.Journal) (*Game, error) {
 		g.musicCh <- musicLoaded{m, err}
 	}()
 	go watchScreenSleep(ctx, jl)
+	if s.FootSwitch != "off" && opt.ShotPath == "" {
+		g.pedal = pedal.New(s.FootSwitch, jl)
+		go g.pedal.Run(ctx)
+	}
 	if !opt.Offline {
 		g.real = link.New(link.Config{Port: s.SerialPort, Log: jl})
 		g.link = g.real
@@ -321,6 +330,8 @@ func (g *Game) Update() error {
 		}
 	}
 
+	g.readPedal(now)
+
 	if g.test != nil {
 		return g.test.update(g)
 	}
@@ -348,6 +359,11 @@ func (g *Game) Update() error {
 		g.beginCountdown(now, "enter")
 	case g.hoverBtn && inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft):
 		g.beginCountdown(now, "click")
+	case inpututil.IsKeyJustPressed(ebiten.KeyF8) && !g.pedal.Connected():
+		// The foot switch types F8. Read directly it is handled in
+		// readPedal; this is the fallback when it can't be (no access
+		// to /dev/input), and only works while the window has focus.
+		g.footSwitch(now, "f8 key")
 	}
 
 	// ESC ends a game or cancels the countdown, but never quits: that is
@@ -365,6 +381,40 @@ func (g *Game) Update() error {
 		g.log.Event("key", g.tagMock(map[string]any{"key": "esc", "action": action, "phase": phaseName(g.sess.Phase)}))
 	}
 	return nil
+}
+
+// pedalSettle: presses this soon after a game ends are ignored, so a
+// switch stomped on as time ran out doesn't skip the "All done!" and score.
+const pedalSettle = 2 * time.Second
+
+// readPedal handles foot switch presses read from its input device.
+func (g *Game) readPedal(now time.Time) {
+	for {
+		select {
+		case pr := <-g.pedal.Presses():
+			g.footSwitch(now, pedal.KeyName(pr.Code))
+		default:
+			return
+		}
+	}
+}
+
+// footSwitch starts a game, like START; at any other time it does nothing,
+// so a press mid-game can't end it.
+func (g *Game) footSwitch(now time.Time, key string) {
+	g.pedalAt = now
+	phase := phaseName(g.sess.Phase) // before the press changes it
+	action := "ignored"
+	switch {
+	case g.test != nil:
+		action = "test_screen"
+	case g.sess.Phase == session.Results && !g.doneAt.IsZero() && now.Sub(g.doneAt) < pedalSettle:
+		action = "ignored_just_finished"
+	case g.sess.CanStart():
+		action = "start"
+		g.beginCountdown(now, "foot switch")
+	}
+	g.log.Event("key", g.tagMock(map[string]any{"key": "foot_switch", "sent": key, "action": action, "phase": phase}))
 }
 
 // quit logs why the app is closing and stops the game loop. It leaves the
@@ -667,10 +717,13 @@ func (g *Game) statusText(now time.Time) string {
 		return "offline mode"
 	}
 	if g.test == nil {
-		if g.online(now) {
-			return "Everything Working!"
+		if !g.online(now) {
+			return "Reconnecting to the button box…"
 		}
-		return "Reconnecting to the button box…"
+		if st := g.pedal.State(); st.Ever && !st.Connected {
+			return "Foot switch unplugged: plug it back in (SPACE also starts a game)"
+		}
+		return "Everything Working!"
 	}
 	parts := []string{g.port}
 	if g.online(now) {

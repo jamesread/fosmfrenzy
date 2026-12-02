@@ -22,10 +22,20 @@ and the footer shows whether the controller is online.
 
 | Key | Action |
 | --- | --- |
-| Space / Enter, or click START | Start a game after the "On your marks… Get set!" countdown (ESC during the countdown cancels) |
+| Foot switch, Space / Enter, or click START | Start a game after the "On your marks… Get set!" countdown (ESC during the countdown cancels) |
 | Esc during a game | End the game early (it doesn't count towards today's stats) |
 | F1 (not during a game) | Button box test screen: 1-6 toggle a light, A all on, O all off, C chase, F2 mock mode |
 | Esc on the F1 test screen | Quit the game. This is the only way to quit: ESC elsewhere and closing the window are ignored (Ctrl+C in the terminal still works) |
+
+**Foot switch:** a USB foot switch (e.g. the PCsensor FootSwitch, which
+types F8) starts games so staff needn't touch the laptop. The app reads it
+straight from `/dev/input`, so it works whatever window has focus (the user
+must be in the `input` group). Presses only start a game from the title or
+results screen: mid-game, during the countdown and in the 2 s after a game
+ends they are ignored. The footer warns if it is unplugged, the F1 test
+screen shows it light up when pressed, and `fosmctl check` lists it. If it
+can't be read directly, F8 in the game window still works. Setting:
+`foot_switch` (`auto`, `off`, or a `/dev/input/...` path).
 
 Today's stats (the footer marquee) count only real games that run their
 full time: not games ended with ESC, mock mode games or soak games.
@@ -47,6 +57,7 @@ Settings live in `~/.config/fosmfrenzy/cvars.json` (created on first run):
   "max_lit": 3,
   "sfx_volume": 80,
   "music_volume": 45,
+  "foot_switch": "auto",
   "display": "auto",
   "fullscreen": "auto"
 }

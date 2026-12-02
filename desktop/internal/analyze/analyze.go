@@ -174,6 +174,7 @@ type Report struct {
 	QuitRefused   int            // window-close attempts ignored
 	UncleanExits  int            // app runs that ended without a stop record
 	EscActions    map[string]int // what ESC did
+	PedalActions  map[string]int // what foot switch presses did
 	FullGames     []int          // scores of games that ran their full time
 	StoppedGames  int            // ended early with ESC
 	MockGames     int            // mock mode (not real play)
@@ -220,6 +221,7 @@ func Analyze(recs []journal.Record) *Report {
 		OtherPinChanges:   map[int]int{},
 		Quits:             map[string]int{},
 		EscActions:        map[string]int{},
+		PedalActions:      map[string]int{},
 	}
 	// Each program (app, fosmctl) has its own connection.
 	type linkState struct {
@@ -307,9 +309,12 @@ func Analyze(recs []journal.Record) *Report {
 				r.Builds = append(r.Builds, id)
 			}
 		case "key":
-			if k, _ := data["key"].(string); k == "esc" {
-				a, _ := data["action"].(string)
+			a, _ := data["action"].(string)
+			switch data["key"] {
+			case "esc":
 				r.EscActions[a]++
+			case "foot_switch":
+				r.PedalActions[a]++
 			}
 		case "session":
 			if data["phase"] != "results" {
@@ -785,6 +790,9 @@ func (r *Report) Write(w io.Writer) {
 	}
 	if len(r.EscActions) > 0 {
 		p("  ESC: %v", r.EscActions)
+	}
+	if len(r.PedalActions) > 0 {
+		p("  foot switch: %v", r.PedalActions)
 	}
 	if len(r.Quits) > 0 {
 		p("  app quits: %v; window closes refused: %d", r.Quits, r.QuitRefused)
